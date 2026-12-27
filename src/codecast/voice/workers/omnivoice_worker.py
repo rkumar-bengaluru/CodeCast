@@ -7,6 +7,12 @@ import _protocol  # noqa: E402
 
 _protocol.setup_streams()
 
+import os  # noqa: E402
+
+# Before transformers is imported: no kernels from Hugging Face. It looks one up per layer, and Hugging Face's rate
+# limit can then hold the load for minutes. The model runs without them.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
+
 import random  # noqa: E402
 from importlib import metadata  # noqa: E402
 
@@ -50,6 +56,8 @@ class Handler:
         if voice.get("reference"):
             self.prompt = self.model.create_voice_clone_prompt(ref_audio=str(voice["reference"]),
                                                                ref_text=voice.get("reference_text"))
+            if self.device.startswith("cuda"):
+                torch.cuda.empty_cache()  # reading the clip can peak above 6 GB; PyTorch would keep all of it
         return {"worker": "omnivoice", "model": model_id, "device": self.device,
                 "versions": {"omnivoice": _version("omnivoice"), "torch": torch.__version__}}
 
